@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bag Room Requests</title>
+<style>
+:root{
+  --bg:#f4f1ea; --surface:#ffffff; --text:#1d2a22; --muted:#6a756e; --line:#ddd7c9;
+  --accent:#1f5c3a; --accent-text:#ffffff; --warn:#b45309; --warn-bg:#fdf1dd; --ok:#2f7d4f; --ok-bg:#e3f2e8; --err:#b3261e;
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141a16; --surface:#1d2620; --text:#eef2ee; --muted:#9aa89f; --line:#32403a;
+    --accent:#58b37e; --accent-text:#0b1a11; --warn:#f2b45c; --warn-bg:#3a2d14; --ok:#7fd3a0; --ok-bg:#1c3326; --err:#ff8a80;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141a16; --surface:#1d2620; --text:#eef2ee; --muted:#9aa89f; --line:#32403a;
+  --accent:#58b37e; --accent-text:#0b1a11; --warn:#f2b45c; --warn-bg:#3a2d14; --ok:#7fd3a0; --ok-bg:#1c3326; --err:#ff8a80;
+  color-scheme: dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+h1{font-size:20px;margin:0;letter-spacing:.2px}
+.tabs{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px}
+.tabs button{border:0;background:none;color:var(--muted);padding:8px 14px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-text)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+label{display:block;font-weight:600;margin:14px 0 6px}
+label:first-child{margin-top:0}
+input[type=text],input[type=password]{width:100%;padding:14px;font:inherit;font-size:18px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text)}
+input[type=text]:focus,input[type=password]:focus{outline:2px solid var(--accent);outline-offset:1px}
+.hint{color:var(--muted);font-size:13px;margin-top:6px}
+.err{color:var(--err);font-size:14px;margin-top:6px;min-height:1em}
+.dests{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dest{padding:16px 10px;border:2px solid var(--line);background:var(--bg);color:var(--text);border-radius:14px;font:inherit;font-weight:700;font-size:16px;cursor:pointer;text-align:center}
+.dest[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--accent-text)}
+.go{width:100%;margin-top:18px;padding:16px;border:0;border-radius:14px;background:var(--accent);color:var(--accent-text);font:inherit;font-size:18px;font-weight:700;cursor:pointer}
+.go:disabled{opacity:.5;cursor:default}
+.status{border-radius:14px;padding:14px;margin-bottom:12px;font-weight:600}
+.status.pending{background:var(--warn-bg);color:var(--warn)}
+.status.ontheway{background:var(--warn-bg);color:var(--warn)}
+.status.done{background:var(--ok-bg);color:var(--ok)}
+.status small{display:block;font-weight:400;margin-top:2px;opacity:.9}
+.banner{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.req{border-left:6px solid var(--warn)}
+.req.ontheway{border-left-color:var(--accent)}
+.label{font-size:34px;font-weight:800;letter-spacing:1px;line-height:1}
+.who{font-size:18px;font-weight:700}
+.badge{display:inline-block;padding:5px 10px;border-radius:999px;background:var(--accent);color:var(--accent-text);font-weight:700;font-size:14px}
+.wait{color:var(--muted);font-size:14px}
+.wait.late{color:var(--err);font-weight:700}
+.note{margin-top:6px;color:var(--muted);font-size:14px}
+.actions{display:flex;gap:8px;margin-top:12px}
+.actions button{flex:1;padding:13px;border-radius:12px;border:2px solid var(--accent);font:inherit;font-weight:700;cursor:pointer;background:none;color:var(--accent)}
+.actions button.primary{background:var(--accent);color:var(--accent-text)}
+.empty{text-align:center;color:var(--muted);padding:28px 8px}
+h2{font-size:15px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:18px 0 8px}
+.tools{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.pill{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}
+.hidden{display:none !important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>⛳ Bag Room</h1>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabMember" aria-selected="true">Member</button>
+      <button role="tab" id="tabStaff" aria-selected="false">Staff</button>
+    </div>
+  </header>
+  <div id="banner" class="banner hidden"></div>
+
+  <!-- MEMBER -->
+  <section id="member">
+    <div id="myStatus"></div>
+    <div class="card" id="form">
+      <label for="name">Your name</label>
+      <input type="text" id="name" autocomplete="name" placeholder="e.g. John Smith">
+      <label for="bag">Bag label</label>
+      <input type="text" id="bag" autocapitalize="characters" autocomplete="off" placeholder="e.g. D45">
+      <div class="hint">The letter and number on your bag tag.</div>
+      <div class="err" id="bagErr"></div>
+      <label>Where would you like it?</label>
+      <div class="dests" id="dests"></div>
+      <label for="memo">Note for the staff (optional)</label>
+      <input type="text" id="memo" placeholder="e.g. Cart 12, leaving in 10 minutes">
+      <button class="go" id="send" disabled>Request my bag</button>
+    </div>
+  </section>
+
+  <!-- STAFF -->
+  <section id="staff" class="hidden">
+    <div id="gate" class="card">
+      <label for="pin">Staff PIN</label>
+      <input type="password" id="pin" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="••••">
+      <div class="err" id="pinErr"></div>
+      <button class="go" id="pinGo">Unlock</button>
+    </div>
+    <div id="staffBody" class="hidden">
+    <div class="tools">
+      <button class="pill" id="soundBtn">🔔 Turn sound on</button>
+      <button class="pill" id="lockBtn">🔒 Lock</button>
+      <span class="wait" id="count"></span>
+    </div>
+    <div id="queue"></div>
+    <h2>Recently delivered</h2>
+    <div id="recent"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  // ---- Bag layout ----
+  var LAYOUT = {A:33,B:33,C:33,D:112,E:112,F:112,G:112,H:112,I:112,J:112,K:112,L:112,M:112,R:80};
+  var DESTS = ["The Range","The Drop","On a Cart","Out by the Bag Room"];
+
+  function parseBag(v){
+    v = (v||"").toUpperCase().replace(/[\s\-]/g,"");
+    var m = /^([A-Z])(\d{1,3})$/.exec(v);
+    if(!m) return {ok:false, msg: v ? "Enter a letter and number, like D45." : ""};
+    var max = LAYOUT[m[1]], n = parseInt(m[2],10);
+    if(!max) return {ok:false, msg:"There is no row “"+m[1]+"”."};
+    if(n<1 || n>max) return {ok:false, msg:"Row "+m[1]+" runs from 1 to "+max+"."};
+    return {ok:true, label:m[1]+n};
+  }
+
+  // ---- Safe storage ----
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+  // ---- Data layer (shared db, with a single-device fallback) ----
+  var store = null, localMode = false;
+  var localDocs = {}, localListeners = [];
+  function localEmit(){ localListeners.forEach(function(f){ f(); }); }
+  var localStore = {
+    add: function(d){ var id = "l"+Date.now()+Math.floor(Math.random()*1000); localDocs[id]=d; localEmit(); return Promise.resolve(id); },
+    update: function(id,d){ localDocs[id] = Object.assign({}, localDocs[id], d); localEmit(); return Promise.resolve(); },
+    subscribe: function(cb){ var f=function(){ cb(Object.keys(localDocs).map(function(id){ return Object.assign({id:id}, localDocs[id]); })); }; localListeners.push(f); f(); return function(){}; }
+  };
+  function dbStore(db){
+    var col = db.collection("requests");
+    return {
+      add: function(d){ return col.add(d).then(function(ref){ return ref.id || (ref.path||"").split("/").pop(); }); },
+      update: function(id,d){ return col.doc(id).update(d); },
+      subscribe: function(cb, onErr){
+        return col.onSnapshot(function(snap){
+          cb(snap.docs.map(function(s){ return Object.assign({id:s.id}, s.data()); }));
+        }, onErr);
+      }
+    };
+  }
+
+  // ---- UI helpers ----
+  function $(id){ return document.getElementById(id); }
+  function el(tag, cls, text){ var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+  function ago(ts){
+    var s = Math.max(0, Math.floor((Date.now()-ts)/1000));
+    if(s<60) return s+"s";
+    var m = Math.floor(s/60); return m+" min";
+  }
+
+  var allReqs = [], myId = lsGet("bag_myId"), selectedDest = null;
+
+  // ---- Tabs ----
+  function showTab(which){
+    var staff = which==="staff";
+    $("member").classList.toggle("hidden", staff);
+    $("staff").classList.toggle("hidden", !staff);
+    $("tabMember").setAttribute("aria-selected", String(!staff));
+    $("tabStaff").setAttribute("aria-selected", String(staff));
+    if(location.hash !== (staff?"#staff":"#member")) { try{ location.hash = staff?"staff":"member"; }catch(e){} }
+  }
+  $("tabMember").onclick = function(){ showTab("member"); };
+  $("tabStaff").onclick = function(){ showTab("staff"); };
+
+  // ---- Member form ----
+  $("name").value = lsGet("bag_name") || "";
+  $("bag").value = lsGet("bag_label") || "";
+  var dEl = $("dests");
+  DESTS.forEach(function(d){
+    var b = el("button","dest",d); b.type="button"; b.setAttribute("aria-pressed","false");
+    b.onclick = function(){
+      selectedDest = d;
+      Array.prototype.forEach.call(dEl.children, function(c){ c.setAttribute("aria-pressed", String(c===b)); });
+      validate();
+    };
+    dEl.appendChild(b);
+  });
+  function validate(){
+    var p = parseBag($("bag").value);
+    $("bagErr").textContent = p.ok ? "" : p.msg;
+    $("send").disabled = !($("name").value.trim() && p.ok && selectedDest);
+  }
+  $("name").oninput = validate; $("bag").oninput = validate;
+
+  $("send").onclick = function(){
+    var p = parseBag($("bag").value);
+    if(!p.ok || !selectedDest || !$("name").value.trim() || !store) return;
+    var btn = $("send"); btn.disabled = true; btn.textContent = "Sending…";
+    var name = $("name").value.trim();
+    var doc = {name:name, bag:p.label, dest:selectedDest, memo:$("memo").value.trim(), status:"pending", createdAt:Date.now()};
+    lsSet("bag_name", name); lsSet("bag_label", p.label);
+    store.add(doc).then(function(id){
+      myId = id; lsSet("bag_myId", id);
+      $("memo").value = ""; selectedDest = null;
+      Array.prototype.forEach.call(dEl.children, function(c){ c.setAttribute("aria-pressed","false"); });
+      btn.textContent = "Request my bag"; validate(); renderMine();
+    }).catch(function(){
+      btn.textContent = "Request my bag"; validate();
+      $("bagErr").textContent = "Couldn’t send. Please try again or ask the bag room.";
+    });
+  };
+
+  function renderMine(){
+    var box = $("myStatus"); box.textContent = "";
+    var mine = myId && allReqs.filter(function(r){ return r.id===myId; })[0];
+    if(!mine) return;
+    if(mine.status==="done"){
+      var d = el("div","status done","Delivered ✓"); d.appendChild(el("small",null,"Bag "+mine.bag+" · "+mine.dest)); box.appendChild(d);
+      return;
+    }
+    var cls = mine.status==="ontheway" ? "ontheway" : "pending";
+    var head = mine.status==="ontheway" ? "Your bag is on its way" : "Request received";
+    var s = el("div","status "+cls,head);
+    s.appendChild(el("small",null,"Bag "+mine.bag+" → "+mine.dest+" · requested "+ago(mine.createdAt)+" ago"));
+    box.appendChild(s);
+  }
+
+  // ---- Staff view ----
+  var soundOn = false, audioCtx = null, seen = {}, firstLoad = true;
+  $("soundBtn").onclick = function(){
+    soundOn = !soundOn;
+    if(soundOn){ try{ audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)(); beep(); }catch(e){} }
+    $("soundBtn").textContent = soundOn ? "🔔 Sound on" : "🔔 Turn sound on";
+  };
+  function beep(){
+    if(!audioCtx) return;
+    try{
+      [0,0.22].forEach(function(t){
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+        var now = audioCtx.currentTime + t;
+        g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.3, now+0.02); g.gain.exponentialRampToValueAtTime(0.0001, now+0.18);
+        o.start(now); o.stop(now+0.2);
+      });
+    }catch(e){}
+  }
+
+  function card(r){
+    var c = el("div","card req"+(r.status==="ontheway"?" ontheway":""));
+    var top = el("div","row");
+    top.appendChild(el("div","label",r.bag));
+    var right = el("div"); right.style.textAlign="right";
+    right.appendChild(el("span","badge",r.dest));
+    var w = el("div","wait"+((Date.now()-r.createdAt)>5*60000?" late":""),"waiting "+ago(r.createdAt));
+    w.style.marginTop="6px"; right.appendChild(w);
+    top.appendChild(right); c.appendChild(top);
+    var who = el("div","who",r.name); who.style.marginTop="10px"; c.appendChild(who);
+    if(r.memo) c.appendChild(el("div","note","“"+r.memo+"”"));
+    var a = el("div","actions");
+    if(r.status!=="ontheway"){
+      var b1 = el("button",null,"On my way"); b1.onclick=function(){ store.update(r.id,{status:"ontheway"}); }; a.appendChild(b1);
+    }
+    var b2 = el("button","primary","Delivered"); b2.onclick=function(){ store.update(r.id,{status:"done",doneAt:Date.now()}); }; a.appendChild(b2);
+    c.appendChild(a);
+    return c;
+  }
+
+  function renderStaff(){
+    var active = allReqs.filter(function(r){ return r.status!=="done"; }).sort(function(a,b){ return a.createdAt-b.createdAt; });
+    var done = allReqs.filter(function(r){ return r.status==="done"; }).sort(function(a,b){ return (b.doneAt||0)-(a.doneAt||0); }).slice(0,8);
+    var q = $("queue"); q.textContent = "";
+    if(!active.length) q.appendChild(el("div","empty","No open requests. 🎉"));
+    active.forEach(function(r){ q.appendChild(card(r)); });
+    $("count").textContent = active.length ? active.length+" open" : "";
+    document.title = (active.length ? "("+active.length+") " : "") + "Bag Room Requests";
+    var rc = $("recent"); rc.textContent = "";
+    if(!done.length) rc.appendChild(el("div","wait","Nothing delivered yet."));
+    done.forEach(function(r){
+      var row = el("div","card"); row.style.padding="10px 14px";
+      var t = el("div","row"); t.appendChild(el("strong",null,r.bag+" · "+r.name)); t.appendChild(el("span","wait",r.dest));
+      row.appendChild(t); rc.appendChild(row);
+    });
+  }
+
+  function onData(list){
+    // new pending requests trigger the alert (not on the first load)
+    var fresh = false;
+    list.forEach(function(r){ if(!seen[r.id]){ seen[r.id]=1; if(!firstLoad && r.status==="pending") fresh = true; } });
+    firstLoad = false;
+    allReqs = list.filter(function(r){ return r && r.bag && typeof r.createdAt==="number"; });
+    if(fresh && soundOn) beep();
+    renderStaff(); renderMine();
+  }
+
+  setInterval(function(){ renderStaff(); renderMine(); }, 15000);
+
+  // ---- Staff PIN ----
+  var STAFF_PIN = "1120";
+  function setUnlocked(on){
+    $("gate").classList.toggle("hidden", on);
+    $("staffBody").classList.toggle("hidden", !on);
+    try{ if(on) sessionStorage.setItem("bag_staff_ok","1"); else sessionStorage.removeItem("bag_staff_ok"); }catch(e){}
+    if(on){ renderStaff(); } else { $("pin").value = ""; }
+  }
+  function tryPin(){
+    if($("pin").value.trim() === STAFF_PIN){ $("pinErr").textContent = ""; setUnlocked(true); }
+    else { $("pinErr").textContent = "Incorrect PIN."; $("pin").value = ""; }
+  }
+  $("pinGo").onclick = tryPin;
+  $("pin").onkeydown = function(e){ if(e.key === "Enter") tryPin(); };
+  $("lockBtn").onclick = function(){ setUnlocked(false); };
+  var pinOk = false; try{ pinOk = sessionStorage.getItem("bag_staff_ok") === "1"; }catch(e){}
+  setUnlocked(pinOk);
+
+  // ---- Start ----
+  function startLocal(){
+    localMode = true; store = localStore;
+    var b = $("banner"); b.textContent = "Demo mode: requests stay on this device only. Open the shared link signed in to send requests to the bag room.";
+    b.classList.remove("hidden");
+    store.subscribe(onData);
+  }
+  var started = false;
+  var timer = setTimeout(function(){ if(!started){ started = true; startLocal(); } }, 6000);
+  (window.claude && window.claude.use ? window.claude.use("db") : Promise.resolve(null)).then(function(db){
+    if(started) return;
+    started = true; clearTimeout(timer);
+    if(!db){ startLocal(); return; }
+    store = dbStore(db);
+    store.subscribe(onData, function(){
+      $("banner").textContent = "Live connection lost. Please reload the page.";
+      $("banner").classList.remove("hidden");
+    });
+  }).catch(function(){ if(!started){ started = true; } startLocal(); });
+
+  showTab(location.hash==="#staff" ? "staff" : "member");
+  window.addEventListener("hashchange", function(){ showTab(location.hash==="#staff" ? "staff" : "member"); });
+  validate();
+})();
+</script>
+</body>
+</html>
